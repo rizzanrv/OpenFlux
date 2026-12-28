@@ -479,6 +479,21 @@ DEPRECATED (removed in v2)
 	os.Args = expandShortFlags(os.Args)
 	flag.Parse()
 
+	// MAX credentials can come from the environment to keep the token out of
+	// the process command line.
+	if maxToken == "" {
+		maxToken = os.Getenv("OPENFLUX_MAX_TOKEN")
+	}
+	if maxUid == "" {
+		maxUid = os.Getenv("OPENFLUX_MAX_UID")
+	}
+	if *onemeToken == "" {
+		*onemeToken = os.Getenv("OPENFLUX_MAX_TOKEN")
+	}
+	if *onemeUID == "" {
+		*onemeUID = os.Getenv("OPENFLUX_MAX_UID")
+	}
+
 	// OPENFLUX_DNS overrides DNS resolution to a specific nameserver (e.g.
 	// "8.8.8.8:53"). Needed for the CLI on Android, where a static (CGO-off)
 	// binary has no usable /etc/resolv.conf and Go falls back to [::1]:53.

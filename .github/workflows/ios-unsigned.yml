@@ -1,0 +1,69 @@
+name: iOS unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/ios-unsigned.yml'
+      - 'ios-app/**'
+      - 'mobile/**'
+      - 'build_ios.sh'
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Build Go static library (iOS arm64)
+        run: ./build_ios.sh
+
+      - name: Sync library into app
+        run: |
+          mkdir -p ios-app/Lib
+          cp output/ios/liboflux.a ios-app/Lib/liboflux.a
+          cp output/ios/liboflux.h ios-app/Lib/liboflux.h
+
+      - name: Generate Xcode project
+        working-directory: ios-app
+        run: xcodegen generate
+
+      - name: Build unsigned archive
+        working-directory: ios-app
+        run: |
+          xcodebuild -project OpenFlux.xcodeproj -scheme OpenFlux \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/OpenFlux.xcarchive \
+            clean archive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM=""
+
+      - name: Package unsigned IPA
+        working-directory: ios-app
+        run: |
+          APP="build/OpenFlux.xcarchive/Products/Applications/OpenFlux.app"
+          test -d "$APP"
+          ls -la "$APP"
+          rm -rf build/ipa
+          mkdir -p build/ipa/Payload
+          cp -R "$APP" build/ipa/Payload/
+          (cd build/ipa && zip -qry ../OpenFlux-unsigned.ipa Payload)
+          ls -lh build/OpenFlux-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenFlux-unsigned-ipa
+          path: ios-app/build/OpenFlux-unsigned.ipa
+          if-no-files-found: error

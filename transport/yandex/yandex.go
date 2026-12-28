@@ -1040,8 +1040,25 @@ func (t *YandexDocsTransport) fetchDocInfo(url, userID string) (YandexDocsInfo, 
 	// сервер подписывает presence/курсоры, и именно его нужно нести в
 	// saveChanges (иначе auth-сессия и saveChanges разойдутся).
 	editorUserID := ""
-	if userObj, ok := editorConfigRaw["user"].(map[string]interface{}); ok {
+	userObj, _ := editorConfigRaw["user"].(map[string]interface{})
+	if userObj == nil {
+		// Current Yandex responses may keep user under editor_config.editorConfig.user
+		// (and in the JWT) while editor_config.user is null.
+		if nested, ok := editorConfigRaw["editorConfig"].(map[string]interface{}); ok {
+			userObj, _ = nested["user"].(map[string]interface{})
+		}
+	}
+	if userObj == nil {
+		// Last resort: the page-level client-config user (signed-in account).
+		userObj, _ = config["user"].(map[string]interface{})
+	}
+	if userObj != nil {
 		if s, ok := userObj["id"].(string); ok {
+			if s == "" {
+				if n, ok := userObj["id"].(float64); ok {
+					s = fmt.Sprintf("%.0f", n)
+				}
+			}
 			editorUserID = s
 		}
 	}
